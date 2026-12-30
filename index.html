@@ -1,0 +1,48 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>找货计数 · 7天验证</title>
+<style>body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;background:#fff8ec;color:#222;padding:16px}h1{font-size:20px;margin:4px 0}.sub{color:#666;font-size:13px;margin-bottom:12px}.total{font-size:34px;font-weight:800}.bar{height:10px;background:#eee;border-radius:99px;overflow:hidden;margin:8px 0 16px}.bar i{display:block;height:100%;background:#f5a623;width:0;transition:.2s}button.cat{display:flex;justify-content:space-between;align-items:center;width:100%;padding:18px 16px;margin:8px 0;font-size:18px;border:2px solid #222;border-radius:14px;background:#fff;cursor:pointer}button.cat:active{background:#ffe9bd}.n{font-size:24px;font-weight:800;min-width:44px;text-align:right}.row{display:flex;gap:8px;margin-top:16px}.row button{flex:1;padding:14px;font-size:15px;border-radius:12px;border:1.5px solid #222;background:#fff;cursor:pointer}#copy{background:#222;color:#fff}#msg{text-align:center;color:#2a7;font-size:14px;min-height:20px;margin-top:8px}</style></head>
+<body><h1>🐝 找货计数</h1><div class="sub" id="date"></div>
+<div class="total"><span id="tot">0</span> <span style="font-size:15px;font-weight:400;color:#666">/ 20 次（验证线）</span></div>
+<div class="bar"><i id="fill"></i></div>
+<div class="row" style="margin:0 0 8px"><input id="custom" placeholder="手动输入商品名，如：宜宾芽菜" style="flex:3;padding:14px;font-size:16px;border-radius:12px;border:1.5px solid #222"><button id="addCustom" style="flex:1">＋记一笔</button><button id="addOos" style="flex:1;background:#ffd9d9">🚫 没货</button></div>
+<div class="sub" id="oosCount"></div>
+<div id="cats"></div>
+<div id="customs"></div>
+<div class="row"><button id="undo">↩ 撤销上一笔</button><button id="copy">📋 复制今日汇总</button></div>
+<div id="msg"></div>
+<script>
+const CATS=["rice paper 米纸","instant noodle 方便面","can food 罐头","酱料类","糯米粉","咖啡等冲饮","其他"];
+const today=new Date().toLocaleDateString("sv-SE");
+document.getElementById("date").textContent=today+" · 被问一次，点一下对应品类";
+const KEY="tally-"+today;
+let log=JSON.parse(localStorage.getItem(KEY)||"[]");
+const val=x=>(x&&typeof x==="object")?x.v:x;
+const isOos=x=>!!(x&&typeof x==="object"&&x.oos);
+function render(){
+ const counts=CATS.map((_,i)=>log.filter(x=>val(x)===i).length);
+ const oosN=log.filter(isOos).length;
+ document.getElementById("oosCount").textContent=oosN?`今日没货 ${oosN} 次`:"";
+ document.getElementById("tot").textContent=log.length;
+ document.getElementById("fill").style.width=Math.min(100,log.length/20*100)+"%";
+ document.getElementById("cats").innerHTML=CATS.map((c,i)=>`<button class="cat" onclick="tap(${i})"><span>${c}</span><span class="n">${counts[i]}</span></button>`).join("");
+ const custom={};log.forEach(x=>{if(typeof val(x)==="string")custom[val(x)]=(custom[val(x)]||0)+1;});
+ document.getElementById("customs").innerHTML=Object.keys(custom).map(name=>`<button class="cat" onclick="tapCustom('${name.replace(/'/g,"\\'")}')"><span>✏️ ${name}</span><span class="n">${custom[name]}</span></button>`).join("");
+ localStorage.setItem(KEY,JSON.stringify(log));
+}
+function tap(i){log.push(i);render();if(navigator.vibrate)navigator.vibrate(15);}
+function tapCustom(name){log.push(name);render();if(navigator.vibrate)navigator.vibrate(15);}
+function addCustom(oos){const v=document.getElementById("custom").value.trim();if(!v)return;log.push(oos?{v:v,oos:true}:v);document.getElementById("custom").value="";render();if(navigator.vibrate)navigator.vibrate(15);}
+document.getElementById("addCustom").onclick=()=>addCustom(false);
+document.getElementById("addOos").onclick=()=>addCustom(true);
+document.getElementById("custom").addEventListener("keydown",e=>{if(e.key==="Enter")addCustom(false);});
+document.getElementById("undo").onclick=()=>{log.pop();render();};
+document.getElementById("copy").onclick=async()=>{
+ const counts=CATS.map((_,i)=>log.filter(x=>val(x)===i).length);
+ const custom={};log.forEach(x=>{if(typeof val(x)==="string")custom[val(x)]=(custom[val(x)]||0)+1;});
+ const oosList=log.filter(isOos).map(x=>typeof val(x)==="number"?CATS[val(x)]:val(x));
+ const parts=[...CATS.map((c,i)=>counts[i]?`${c} ${counts[i]}`:null).filter(Boolean),...Object.keys(custom).map(n=>`${n} ${custom[n]}`)].join("、");
+ const text=`今天找货计数（${today}）：共 ${log.length} 次${parts?"，其中 "+parts:""}${oosList.length?`；没货 ${oosList.length} 次（${oosList.join("、")}）`:""}`;
+ try{await navigator.clipboard.writeText(text);document.getElementById("msg").textContent="已复制，粘贴发给 Yeah! 就行 ✅";}
+ catch(e){prompt("复制这一行发给 Yeah!：",text);}
+};
+render();
+</script></body></html>
