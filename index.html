@@ -26,6 +26,16 @@ let loc=localStorage.getItem("tally-loc")||"未定";
 const LOC_SEED={"筷子":"4B","火锅底料":"7A","牙刷":"3A","蜂蜜":"6A","牙签":"4B"};
 let locOverrides=JSON.parse(localStorage.getItem("tally-loc-overrides")||"{}");
 const locOf=name=>locOverrides[name]||LOC_SEED[name]||"";
+let renameMap=JSON.parse(localStorage.getItem("tally-rename")||"{}");
+const disp=name=>renameMap[name]||name;
+function editName(name){
+ const v=prompt("把「"+disp(name)+"」改成什么名字？",disp(name));
+ if(v===null)return;
+ const t=v.trim();if(!t)return;
+ renameMap[name]=t;
+ localStorage.setItem("tally-rename",JSON.stringify(renameMap));
+ render();
+}
 function editLoc(name){
  const cur=locOf(name);
  const v=prompt("「"+name+"」在哪个位置？填 1A–8B 或 其他（留空清除）",cur);
@@ -76,8 +86,9 @@ function render(){
  Object.keys(custom).forEach(n=>{hist[n]=(hist[n]||0)+custom[n];});
  const top=Object.keys(hist).sort((a,b)=>hist[b]-hist[a]);
  document.getElementById("freqTitle").textContent=top.length?"⭐ 常问商品（按历史次数最多自动保留，点一下记一笔）":"";
- document.getElementById("customs").innerHTML=top.map(name=>`<div style="display:flex;gap:6px;align-items:stretch"><button class="cat" style="flex:1" onclick="tapCustom('${name.replace(/'/g,"\\'")}')"><span>${iconFor(name)} ${name}${locOf(name)?` <span style="font-size:13px;color:#888">📍${locOf(name)}</span>`:""}</span><span class="n">${custom[name]||0}<span style="font-size:13px;color:#888"> / 共${hist[name]}</span></span></button><button onclick="editLoc('${name.replace(/'/g,"\\'")}')" style="flex:0 0 48px;margin:8px 0;border:1.5px solid #222;border-radius:14px;background:#fff;font-size:16px;cursor:pointer">📍✏️</button></div>`).join("");
+ document.getElementById("customs").innerHTML=top.map(name=>`<div style="display:flex;gap:6px;align-items:stretch"><button class="cat" style="flex:1" onclick="tapCustom('${name.replace(/'/g,"\\'")}')"><span>${iconFor(disp(name))} ${disp(name)}${locOf(name)?` <span style="font-size:13px;color:#888">📍${locOf(name)}</span>`:""}</span><span class="n">${custom[name]||0}<span style="font-size:13px;color:#888"> / 共${hist[name]}</span></span></button><button onclick="editName('${name.replace(/'/g,"\\'")}')" style="flex:0 0 48px;margin:8px 0;border:1.5px solid #222;border-radius:14px;background:#fff;font-size:16px;cursor:pointer">✏️</button><button onclick="editLoc('${name.replace(/'/g,"\\'")}')" style="flex:0 0 48px;margin:8px 0;border:1.5px solid #222;border-radius:14px;background:#fff;font-size:16px;cursor:pointer">📍✏️</button></div>`).join("");
  localStorage.setItem(KEY,JSON.stringify(log));
+ if(typeof statsOpen!=="undefined"&&statsOpen)renderStats();
 }
 function setLang(l){lang=l;render();}
 function setLoc(l){loc=l;render();}
@@ -100,10 +111,12 @@ document.getElementById("copy").onclick=async()=>{
  catch(e){prompt("复制这一行发给 Yeah!：",text);}
 };
 
-document.getElementById("statsBtn").onclick=()=>{
+let statsOpen=false;
+function renderStats(){
  const el=document.getElementById("stats");
- if(el.style.display!=="none"){el.style.display="none";return;}
- const hist=Object.assign({},SEED);const langHist={},locHist={};let totalHist=0,oosHist=0;const oosItems={};
+ const hist=Object.assign({},SEED);const langHist={},locHist={};let totalHist=Object.values(SEED).reduce((a,b)=>a+b,0),oosHist=0;const oosItems={};
+ OOS_ITEMS.forEach(n=>{if(SEED[n]){oosHist+=SEED[n];oosItems[n]=(oosItems[n]||0)+SEED[n];}});
+ Object.keys(LOC_SEED).forEach(n=>{if(SEED[n])locHist[LOC_SEED[n]]=(locHist[LOC_SEED[n]]||0)+SEED[n];});
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith("tally-2"))continue;try{JSON.parse(localStorage.getItem(k)||"[]").forEach(x=>{const v=(x&&typeof x==="object")?x.v:x;const name=typeof v==="number"?CATS[v]:v;if(name)hist[name]=(hist[name]||0)+1;totalHist++;if(x&&x.lang)langHist[x.lang]=(langHist[x.lang]||0)+1;if(x&&x.loc)locHist[x.loc]=(locHist[x.loc]||0)+1;if(x&&x.oos){oosHist++;if(name)oosItems[name]=(oosItems[name]||0)+1;}});}catch(e){}}
  const items=Object.keys(hist).sort((a,b)=>hist[b]-hist[a]);
  const max=items.length?hist[items[0]]:1;
@@ -112,11 +125,16 @@ document.getElementById("statsBtn").onclick=()=>{
  const bar=(n,m)=>`<span style="display:inline-block;height:8px;background:#f5a623;border-radius:99px;width:${Math.max(6,n/m*90)}px"></span>`;
  const locMax=Math.max(1,...LOCS.map(l=>locHist[l]||0));
  el.innerHTML="<b>📊 总览</b><br>今天共 "+log.length+" 次（没货 "+oosToday+" 次）/ 历史共 "+totalHist+" 次（没货 "+oosHist+" 次）"
- +"<br><br><b>⭐ 常问商品统计（历史总次数）</b><br>"+items.map(n=>`${iconFor(n)} ${n}${locOf(n)?" 📍"+locOf(n):""} <b>${hist[n]}</b> ${bar(hist[n],max)}`).join("<br>")
+ +"<br><br><b>⭐ 常问商品统计（历史总次数）</b><br>"+items.map(n=>`${iconFor(disp(n))} ${disp(n)}${locOf(n)?" 📍"+locOf(n):""} <b>${hist[n]}</b> ${bar(hist[n],max)}`).join("<br>")
  +"<br><br><b>🚫 没货统计</b><br>"+(Object.keys(oosItems).length?Object.keys(oosItems).sort((a,b)=>oosItems[b]-oosItems[a]).map(n=>`🚫 ${n} <b>${oosItems[n]}</b>`).join("<br>"):"暂无记录")
  +"<br><br><b>🗣 常用语言统计</b><br>"+[...LANGS].sort((a,b)=>(langHist[b]||0)-(langHist[a]||0)||(langToday[b]||0)-(langToday[a]||0)).map(l=>`${l}：今天 ${langToday[l]||0} 次 / 历史 ${langHist[l]||0} 次`).join("<br>")
  +"<br><br><b>📍 位置统计（被问商品所在区）</b><br>"+[...LOCS].sort((a,b)=>(locHist[b]||0)-(locHist[a]||0)||(locToday[b]||0)-(locToday[a]||0)).map(l=>`📍${l}：今天 ${locToday[l]||0} 次 / 历史 ${locHist[l]||0} 次 ${bar(locHist[l]||0,locMax)}`).join("<br>");
  el.style.display="block";
+}
+document.getElementById("statsBtn").onclick=()=>{
+ statsOpen=!statsOpen;
+ if(!statsOpen){document.getElementById("stats").style.display="none";return;}
+ renderStats();
 };
 render();
 </script></body></html>
