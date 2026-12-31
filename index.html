@@ -141,8 +141,9 @@ function renderStats(){
  const bar=(n,m)=>`<span style="display:inline-block;height:8px;background:#f5a623;border-radius:99px;width:${Math.max(6,n/m*90)}px"></span>`;
  const locMax=Math.max(1,...LOCS.map(l=>locHist[l]||0));
  el.innerHTML="<b>📊 总览</b><br>今天共 "+log.length+" 次（没货 "+oosToday+" 次）/ 历史共 "+totalHist+" 次（没货 "+oosHist+" 次）"
- +"<br><br><b>⭐ 常问商品统计（历史总次数）</b><br>"+items.map(n=>`${iconFor(disp(n))} ${disp(n)}${locOf(n)?" 📍"+locOf(n):""} <b>${hist[n]}</b> ${bar(hist[n],max)}`).join("<br>")
  +"<br><br><b>🧠 智能归类统计（相同/类似自动合并）</b><br>"+(()=>{const g={};items.forEach(n=>{const k=groupOf(n);g[k]=(g[k]||0)+hist[n];});const ks=Object.keys(g).sort((a,b)=>g[b]-g[a]);const gm=ks.length?g[ks[0]]:1;return ks.map(k=>`${k} <b>${g[k]}</b> ${bar(g[k],gm)}`).join("<br>");})()
+ +"<br><br><b>⭐ 常问商品统计（历史总次数）</b><br>"+items.map(n=>`${iconFor(disp(n))} ${disp(n)}${locOf(n)?" 📍"+locOf(n):""} <b>${hist[n]}</b> ${bar(hist[n],max)}`).join("<br>")
+
  +"<br><br><b>🚫 没货统计</b><br>"+(Object.keys(oosItems).length?Object.keys(oosItems).sort((a,b)=>oosItems[b]-oosItems[a]).map(n=>`🚫 ${n} <b>${oosItems[n]}</b>`).join("<br>"):"暂无记录")
  +"<br><br><b>🗣 常用语言统计</b><br>"+[...LANGS].sort((a,b)=>(langHist[b]||0)-(langHist[a]||0)||(langToday[b]||0)-(langToday[a]||0)).map(l=>`${l}：今天 ${langToday[l]||0} 次 / 历史 ${langHist[l]||0} 次`).join("<br>")
  +"<br><br><b>📍 位置统计（被问商品所在区）</b><br>"+[...LOCS].sort((a,b)=>(locHist[b]||0)-(locHist[a]||0)||(locToday[b]||0)-(locToday[a]||0)).map(l=>`📍${l}：今天 ${locToday[l]||0} 次 / 历史 ${locHist[l]||0} 次 ${bar(locHist[l]||0,locMax)}`).join("<br>");
